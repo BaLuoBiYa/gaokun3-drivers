@@ -154,8 +154,10 @@ void HandleAccelSample(ProxyState* st, float ax, float ay, float az) {
             printf("accel: orientation -> %s (ax=%.2f ay=%.2f az=%.2f)\n",
                    next, ax, ay, az);
         }
-        sd_bus_emit_properties_changed(st->bus, kObjPath, kIface,
-                                       "AccelerometerOrientation", nullptr);
+        if (st->bus) {
+            sd_bus_emit_properties_changed(st->bus, kObjPath, kIface,
+                                           "AccelerometerOrientation", nullptr);
+        }
     }
 }
 
@@ -167,8 +169,10 @@ void HandleLightSample(ProxyState* st, double lux) {
         st->light_level = lux;
         st->light_valid = true;
         if (st->verbose) printf("light: %.1f lux\n", lux);
-        sd_bus_emit_properties_changed(st->bus, kObjPath, kIface,
-                                       "LightLevel", nullptr);
+        if (st->bus) {
+            sd_bus_emit_properties_changed(st->bus, kObjPath, kIface,
+                                           "LightLevel", nullptr);
+        }
     }
 }
 
@@ -178,6 +182,7 @@ int MethodClaimAccelerometer(sd_bus_message* m, void* userdata, sd_bus_error*) {
     auto* st = static_cast<ProxyState*>(userdata);
     const char* sender = sd_bus_message_get_sender(m);
     if (sender && *sender) {
+        if (st->verbose) printf("dbus: ClaimAccelerometer from %s\n", sender);
         st->accel_claimers.insert(sender);
         UpdateAccelStream(st);
     }
@@ -188,6 +193,7 @@ int MethodReleaseAccelerometer(sd_bus_message* m, void* userdata, sd_bus_error*)
     auto* st = static_cast<ProxyState*>(userdata);
     const char* sender = sd_bus_message_get_sender(m);
     if (sender && *sender) {
+        if (st->verbose) printf("dbus: ReleaseAccelerometer from %s\n", sender);
         st->accel_claimers.erase(sender);
         UpdateAccelStream(st);
     }
@@ -198,6 +204,7 @@ int MethodClaimLight(sd_bus_message* m, void* userdata, sd_bus_error*) {
     auto* st = static_cast<ProxyState*>(userdata);
     const char* sender = sd_bus_message_get_sender(m);
     if (sender && *sender) {
+        if (st->verbose) printf("dbus: ClaimLight from %s\n", sender);
         st->light_claimers.insert(sender);
         UpdateLightStream(st);
     }
@@ -208,6 +215,7 @@ int MethodReleaseLight(sd_bus_message* m, void* userdata, sd_bus_error*) {
     auto* st = static_cast<ProxyState*>(userdata);
     const char* sender = sd_bus_message_get_sender(m);
     if (sender && *sender) {
+        if (st->verbose) printf("dbus: ReleaseLight from %s\n", sender);
         st->light_claimers.erase(sender);
         UpdateLightStream(st);
     }
@@ -403,6 +411,27 @@ int main(int argc, char** argv) {
     if (!DiscoverSensors(&st)) {
         fprintf(stderr, "gk3-sensor-proxy: no accel or ambient_light sensors found\n");
         return 1;
+    }
+
+    // Grab an initial sample before claiming the D-Bus name so desktop
+    // compositors never see "undefined" orientation on startup.
+    if (st.has_accel) {
+        std::string e;
+        if (st.client.EnableContinuous(st.accel_uid, st.accel_rate, &e)) {
+            for (int tries = 0; tries < 5 && st.orientation == "undefined"; tries++) {
+                std::vector<SscReport> reps;
+                if (!st.client.ReadReports(&reps, 300, &e)) continue;
+                for (const SscReport& rep : reps) {
+                    if (rep.msg_id != gaokun3::kMsgReportMeasurement) continue;
+                    SscAccelerometerResponse m;
+                    if (m.ParseFromString(rep.payload) && m.acceleration_size() >= 3) {
+                        HandleAccelSample(&st, m.acceleration(0),
+                                          m.acceleration(1), m.acceleration(2));
+                    }
+                }
+            }
+            st.client.Disable(st.accel_uid, &e);
+        }
     }
 
     int r = sd_bus_open_system(&st.bus);
