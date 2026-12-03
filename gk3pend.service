@@ -4,7 +4,7 @@ After=systemd-udev-settle.service
 
 [Service]
 Type=simple
-ExecStart=/usr/local/bin/gk3pend -rot 270 -side eraser
+ExecStart=/usr/local/bin/gk3pend -rot 270 -rot-file /run/gk3_pen_rot -side eraser
 Restart=always
 RestartSec=2
 

@@ -171,6 +171,29 @@ struct mcu {
 };
 
 static int verbose, flip_x, flip_y = 1, rot;
+static const char *rot_file;
+
+static void refresh_rot_file(void)
+{
+	char b[16];
+	int fd, n, r;
+
+	if (!rot_file)
+		return;
+	fd = open(rot_file, O_RDONLY);
+	if (fd < 0)
+		return;
+	n = read(fd, b, sizeof(b) - 1);
+	close(fd);
+	if (n <= 0)
+		return;
+	b[n] = '\0';
+	r = atoi(b);
+	if ((r == 0 || r == 90 || r == 180 || r == 270) && r != rot) {
+		rot = r;
+		printf("gk3pend: rot -> %d (from %s)\n", rot, rot_file);
+	}
+}
 static int press_tau_ms = 4;	/* -pt N: pressure smoothing time constant */
 static int side_mode = -1;	/* -side; unset: from the settings, else SIDE_NONE */
 static int press_incell = 1;	/* -pm incell|direct */
@@ -1201,7 +1224,11 @@ int main(int argc, char **argv)
 			if (r == 0 || r == 90 || r == 180 || r == 270)
 				rot = r;
 		}
+		else if (!strcmp(argv[i], "-rot-file") && i + 1 < argc)
+			rot_file = argv[++i];
 	}
+
+	refresh_rot_file();
 
 	beta_given = pf_beta >= 0;
 	side_given = side_mode >= 0;
@@ -1537,6 +1564,7 @@ position_done:
 			release_at = 0;
 			valid_t = t;
 			if (!in_range) {
+				refresh_rot_file();
 				tool = eraser ? BTN_TOOL_RUBBER : BTN_TOOL_PEN;
 				emit(ui, EV_KEY, tool, 1);
 				in_range = 1;
