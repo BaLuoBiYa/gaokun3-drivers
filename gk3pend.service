@@ -1,0 +1,12 @@
+[Unit]
+Description=Huawei MateBook E Go (gaokun3) M-Pencil Stylus Daemon
+After=systemd-udev-settle.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/gk3pend -rot 270 -side eraser
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
