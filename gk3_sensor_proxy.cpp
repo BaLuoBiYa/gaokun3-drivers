@@ -53,6 +53,25 @@ const char* kOrientNames[4] = {
     "left-up",
 };
 
+// Corresponding gk3pend -rot angle for each kOrientNames entry:
+//   normal (0)    -> 0   (native portrait 1600x2560)
+//   right-up (1)  -> 270 (normal landscape 2560x1600)
+//   bottom-up (2) -> 180 (inverted portrait)
+//   left-up (3)   -> 90  (inverted landscape)
+const int kOrientPenRot[4] = { 0, 270, 180, 90 };
+
+constexpr const char* kPenRotFile = "/run/gk3_pen_rot";
+
+void WritePenRotFile(int deg) {
+    char tmp[64];
+    snprintf(tmp, sizeof(tmp), "%s.tmp", kPenRotFile);
+    FILE* f = fopen(tmp, "w");
+    if (!f) return;
+    fprintf(f, "%d\n", deg);
+    fclose(f);
+    rename(tmp, kPenRotFile);
+}
+
 struct ProxyState {
     SscClient client;
     sd_bus* bus = nullptr;
@@ -150,9 +169,10 @@ void HandleAccelSample(ProxyState* st, float ax, float ay, float az) {
     const char* next = kOrientNames[idx];
     if (st->orientation != next) {
         st->orientation = next;
+        WritePenRotFile(kOrientPenRot[idx]);
         if (st->verbose) {
-            printf("accel: orientation -> %s (ax=%.2f ay=%.2f az=%.2f)\n",
-                   next, ax, ay, az);
+            printf("accel: orientation -> %s (pen_rot=%d, ax=%.2f ay=%.2f az=%.2f)\n",
+                   next, kOrientPenRot[idx], ax, ay, az);
         }
         if (st->bus) {
             sd_bus_emit_properties_changed(st->bus, kObjPath, kIface,
