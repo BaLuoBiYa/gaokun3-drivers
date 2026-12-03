@@ -1,0 +1,5 @@
+ssc_test
+gk3-sensor-proxy
+*.o
+*.pb.cc
+*.pb.h
