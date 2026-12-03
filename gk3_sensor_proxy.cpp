@@ -37,6 +37,8 @@ namespace {
 constexpr const char* kBusName = "net.hadess.SensorProxy";
 constexpr const char* kObjPath = "/net/hadess/SensorProxy";
 constexpr const char* kIface = "net.hadess.SensorProxy";
+constexpr const char* kCompassObjPath = "/net/hadess/SensorProxy/Compass";
+constexpr const char* kCompassIface = "net.hadess.SensorProxy.Compass";
 
 volatile sig_atomic_t g_stop = 0;
 
@@ -260,6 +262,24 @@ int PropFalse(sd_bus*, const char*, const char*, const char*,
     return sd_bus_message_append(reply, "b", v);
 }
 
+int PropCompassHeading(sd_bus*, const char*, const char*, const char*,
+                       sd_bus_message* reply, void*, sd_bus_error*) {
+    return sd_bus_message_append(reply, "d", -1.0);
+}
+
+const sd_bus_vtable kCompassVtable[] = {
+    SD_BUS_VTABLE_START(0),
+    SD_BUS_PROPERTY("HasCompass", "b", PropFalse, 0,
+                    SD_BUS_VTABLE_PROPERTY_CONST),
+    SD_BUS_PROPERTY("CompassHeading", "d", PropCompassHeading, 0,
+                    SD_BUS_VTABLE_PROPERTY_EMITS_CHANGE),
+    SD_BUS_METHOD("ClaimCompass", "", "", MethodNoop,
+                  SD_BUS_VTABLE_UNPRIVILEGED),
+    SD_BUS_METHOD("ReleaseCompass", "", "", MethodNoop,
+                  SD_BUS_VTABLE_UNPRIVILEGED),
+    SD_BUS_VTABLE_END,
+};
+
 const sd_bus_vtable kSensorProxyVtable[] = {
     SD_BUS_VTABLE_START(0),
     SD_BUS_PROPERTY("HasAccelerometer", "b", PropHasAccelerometer, 0,
@@ -396,6 +416,14 @@ int main(int argc, char** argv) {
                                  kSensorProxyVtable, &st);
     if (r < 0) {
         fprintf(stderr, "gk3-sensor-proxy: add_object_vtable failed: %s\n",
+                strerror(-r));
+        return 1;
+    }
+
+    r = sd_bus_add_object_vtable(st.bus, nullptr, kCompassObjPath,
+                                 kCompassIface, kCompassVtable, &st);
+    if (r < 0) {
+        fprintf(stderr, "gk3-sensor-proxy: add compass vtable failed: %s\n",
                 strerror(-r));
         return 1;
     }
