@@ -1,0 +1,8 @@
+*.o
+*.pb.cc
+*.pb.h
+stylus/gk3pend
+sensors/ssc_test
+sensors/gk3-sensor-proxy
+fingerprint/gk3-fp-test
+fingerprint/gk3-fprintd

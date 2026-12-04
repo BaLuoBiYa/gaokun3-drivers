@@ -1,0 +1,15 @@
+diff --git a/hexagonrpcd/hexagonfs.c b/hexagonrpcd/hexagonfs.c
+index bd9f353..4c4b0d6 100644
+--- a/hexagonrpcd/hexagonfs.c
++++ b/hexagonrpcd/hexagonfs.c
+@@ -56,6 +56,10 @@ static char *copy_segment_and_advance(const char *path,
+ 
+ 	memcpy(segment, path, segment_len);
+ 	segment[segment_len] = 0;
++	/* Firmware built on Windows ends every path segment with a CR. This is the
++	 * common segment parser, so every backend sees the cleaned segment. */
++	if (segment_len > 0 && segment[segment_len - 1] == '\r')
++		segment[--segment_len] = 0;
+ 
+ 	*next = next_tmp;
+ 
